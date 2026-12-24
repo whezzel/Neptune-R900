@@ -1,37 +1,45 @@
 # Neptune R900
 
-REST service that reads Neptune R900 meters with [rtlamr](https://github.com/bemasher/rtlamr) and serves the latest reading.
+REST service that reads meters with [rtl_433](https://github.com/merbanan/rtl_433) and serves the latest reading.
 
-The image runs `rtl_tcp` and `rtlamr`. It decodes `r900` and `r900bcd` only. With `FREQUENCY` and `SAMPLE_RATE` unset, rtlamr uses its R900 center frequency, 912.38 MHz, and its native sample rate, about 2.359296M. The tuner stays in automatic gain. That is the receiver that already hears these meters.
+A message is kept when it includes `consumption`, `counter`, `total`, or `reading`. Set `METER_ID` to follow one meter, or `SCAN=1` to list every meter the radio hears.
 
-`SCAN=1` stays on that one frequency and lists every meter on `/meters`. It does not hop. Set `METER_ID` to keep one meter.
-
-Startup opens the dongle once with rtl_433. If none is detected, the process prints an error and exits. It also exits before it serves if `METER_ID` is unset and `SCAN` is not set.
+The defaults are a Neptune R900: protocol `228` at `912.6M` with a `2000k` sample rate, using rtl_433's classic demodulator. That is `rtl_433 -f 912.6M -Y classic -s 2000k -R 228`, the command used to decode R900. For another meter, set `PROTOCOL`, `FREQUENCY`, and `SAMPLE_RATE`. Scan mode, when no frequency is set, hops from `904M` to `928M` in 2 MHz steps at `2000k`.
 
 The image is `ghcr.io/whezzel/neptune-r900:latest`. `.github/workflows/publish.yml` builds `linux/amd64`, `linux/arm64`, and `linux/arm/v7` and pushes that tag to GHCR on `main`, on `v*` tags, and on manual runs.
 
 ## Run
 
-An RTL-SDR has to be passed into the container.
+An RTL-SDR has to be passed into the container. On startup the service opens the dongle and, if none is detected, prints an error and exits. It also exits before it serves if `METER_ID` is unset and `SCAN` is not set. rtl_433's own log is printed. If rtl_433 exits, the process exits.
 
 ```bash
-docker pull ghcr.io/whezzel/neptune-r900:latest
-
 docker run --rm \
   --device /dev/bus/usb \
   -p 8080:8080 \
   -e METER_ID=1234567890 \
-  ghcr.io/whezzel/neptune-r900:latest
+  ghcr.io/whezzel/neptune-r900
 ```
 
-`METER_ID` is the endpoint id rtlamr reports as `ID`. Readings from any other meter are ignored.
+`METER_ID` is the value rtl_433 reports as `id`. Readings from any other meter are ignored.
+
+Another meter, for example protocol `385` at `912M`:
+
+```bash
+docker run --rm \
+  --device /dev/bus/usb \
+  -p 8080:8080 \
+  -e METER_ID=1234567890 \
+  -e PROTOCOL=385 \
+  -e FREQUENCY=912M \
+  ghcr.io/whezzel/neptune-r900
+```
 
 The same service in Compose:
 
 ```yaml
 services:
   meter:
-    image: ghcr.io/whezzel/neptune-r900:latest
+    image: ghcr.io/whezzel/neptune-r900
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -39,7 +47,9 @@ services:
       - /dev/bus/usb:/dev/bus/usb
     environment:
       METER_ID: "1234567890"
-      # Leave FREQUENCY and SAMPLE_RATE unset.
+      # PROTOCOL: "228"
+      # FREQUENCY: "912.6M"
+      # SAMPLE_RATE: "2000k"
 ```
 
 Without `METER_ID` or `SCAN=1` the process prints which variables are missing and exits:
@@ -48,37 +58,35 @@ Without `METER_ID` or `SCAN=1` the process prints which variables are missing an
 Cannot start. These environment variables must be set:
 
   METER_ID
-    Id of the meter to keep. Readings from other meters are ignored.
+    Id of the meter to keep, matching the id field rtl_433 reports. Readings from other meters are ignored.
 
 Set SCAN=1 instead of METER_ID to list nearby meters on /meters.
 
-Optional variables:
-  FREQUENCY
-    Center frequency. Unset uses 912.38 MHz.
-  SAMPLE_RATE
-    Sample rate. Unset uses rtlamr's native R900 rate, about 2.359296M.
+Optional variables, with their defaults (Neptune R900):
+  FREQUENCY=912.6M
+  SAMPLE_RATE=2000k
+  PROTOCOL=228
 ```
 
 ## Scan
 
-`SCAN=1` does not require `METER_ID`. A `METER_ID` set at the same time is ignored. Every R900 with a consumption field is kept, and `GET /meters` lists them.
+`SCAN=1` does not require `METER_ID`. A `METER_ID` set at the same time is ignored. Every meter with a reading is kept, and `GET /meters` lists them. `freq` on each reading is the frequency rtl_433 heard it on. Use that value as `FREQUENCY` once you know which id is yours.
 
-Leave `FREQUENCY` and `SAMPLE_RATE` unset. A sample rate of `2048k` is the old rtl_433 setting. rtlamr decodes R900 at about 2.359296M, and passing `2048k` overrides that.
-
-Meters transmit about every 14 seconds. On 912.38 MHz, a meter this radio can hear should show up within a minute.
+With no `FREQUENCY` or `FREQUENCIES` set, scan mode hops from `904M` to `928M` in 2 MHz steps, stays 30 seconds on each, and uses a `2000k` sample rate. A full pass takes about 6.5 minutes. A meter is only heard when the hop and the transmission land in the same slice. Set `FREQUENCY=912.6M` to stay on the R900 channel instead of hopping.
 
 ```bash
 docker run --rm \
   --device /dev/bus/usb \
   -p 8080:8080 \
   -e SCAN=1 \
-  ghcr.io/whezzel/neptune-r900:latest
+  -e FREQUENCY=912.6M \
+  ghcr.io/whezzel/neptune-r900
 ```
 
 ```yaml
 services:
   meter:
-    image: ghcr.io/whezzel/neptune-r900:latest
+    image: ghcr.io/whezzel/neptune-r900
     restart: unless-stopped
     ports:
       - "8080:8080"
@@ -86,20 +94,22 @@ services:
       - /dev/bus/usb:/dev/bus/usb
     environment:
       SCAN: "1"
+      FREQUENCY: "912.6M"
 ```
 
-`curl localhost:8080/meters` returns one entry per id, with how many times it was heard and the latest reading.
-
-`FREQUENCIES`, `HOP_INTERVAL`, and `PROTOCOL` are ignored. The log says so.
+`curl localhost:8080/meters` returns one entry per id, with how many times it was heard and the latest reading. Set `FREQUENCIES` to a comma-separated list to hop. `HOP_INTERVAL` is the seconds to stay on each frequency.
 
 ## Environment
 
 | Variable | Required | Default | Meaning |
 | --- | --- | --- | --- |
-| `SCAN` | no | false | `1` lists every R900 on `/meters`. `METER_ID` is not required. |
-| `METER_ID` | when `SCAN` is unset | | Endpoint id. Only this meter's readings are kept. |
-| `FREQUENCY` | no | 912.38 MHz | Passed to rtlamr as `-centerfreq` only when set. |
-| `SAMPLE_RATE` | no | about 2.359296M | Passed to rtlamr as `-samplerate` only when set. |
+| `SCAN` | no | false | `1` lists every meter on `/meters`. `METER_ID` is not required. |
+| `METER_ID` | when `SCAN` is unset | | Meter id. Only this meter's readings are kept. |
+| `FREQUENCY` | no | `912.6M` | One receive frequency, passed to `rtl_433 -f`. |
+| `FREQUENCIES` | no | | Comma-separated frequencies. rtl_433 hops between them. |
+| `HOP_INTERVAL` | no | `30` | Seconds to stay on each frequency when more than one is set. |
+| `SAMPLE_RATE` | no | `2000k` | Passed to `rtl_433 -s`. |
+| `PROTOCOL` | no | `228` | rtl_433 protocol number. `228` is Neptune R900. |
 
 ## HTTP
 
@@ -110,7 +120,7 @@ services:
 | `GET` | `/meters` | Every meter heard. Each entry has `id`, `count`, `last_updated`, and `reading`. |
 | `GET` | `/docs` | OpenAPI UI. |
 
-A reading includes `id`, `consumption`, `type` (`R900` or `R900BCD`), `time`, `freq`, the leak flags, and `last_updated`, the Unix time the reading was stored. `consumption` is the raw counter.
+A reading includes the rtl_433 fields (such as `id`, `consumption`, `rssi`, `snr`, and `freq`) plus `last_updated`, the Unix time the reading was stored.
 
 ## Local
 
@@ -120,4 +130,4 @@ python3 -m venv .venv
 METER_ID=1234567890 .venv/bin/python app.py
 ```
 
-`app.py` listens on port 8080. `rtl_tcp`, `rtlamr`, and `rtl_433` must already be on `PATH`. The process starts `rtl_tcp` itself. Scan from the same tree with `SCAN=1 .venv/bin/python app.py`.
+`app.py` listens on port 8080. rtl_433 must already be on `PATH`. Scan from the same tree with `SCAN=1 FREQUENCY=912.6M .venv/bin/python app.py`.

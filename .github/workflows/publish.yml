@@ -50,7 +50,7 @@ jobs:
             type=semver,pattern={{major}}.{{minor}}
           labels: |
             org.opencontainers.image.title=Neptune R900
-            org.opencontainers.image.description=REST service that reads a Neptune R900 meter with rtlamr and serves the latest reading.
+            org.opencontainers.image.description=REST service that reads a Neptune R900 meter with rtl_433 and serves the latest reading.
 
       - name: Build and push
         uses: docker/build-push-action@v7
