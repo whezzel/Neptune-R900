@@ -6,7 +6,7 @@ A message is kept when it includes `consumption`, `counter`, `total`, or `readin
 
 The defaults are a Neptune R900: protocol `228` at `915M` with a `250000` sample rate. For another meter, set `PROTOCOL`, `FREQUENCY`, and `SAMPLE_RATE` to the values rtl_433 needs for that device. Scan mode, when no frequency is set, hops from `904M` to `928M` in 2 MHz steps at `2048k` so a meter on another channel in that band can still be heard.
 
-The image is `ghcr.io/whezzel/neptune-r900`. `.github/workflows/publish.yml` builds `linux/amd64`, `linux/arm64`, and `linux/arm/v7` and pushes to GHCR on `main`, on `v*` tags, and on manual runs.
+The image is `ghcr.io/whezzel/neptune-r900:latest`. `.github/workflows/publish.yml` builds `linux/amd64`, `linux/arm64`, and `linux/arm/v7` and pushes that tag to GHCR on `main`, on `v*` tags, and on manual runs.
 
 ## Run
 

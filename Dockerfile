@@ -6,7 +6,7 @@ RUN apk add --no-cache python3 py3-pip
 RUN python3 -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-RUN pip install --no-cache-dir fastapi uvicorn[standard]
+RUN /opt/venv/bin/pip install --no-cache-dir fastapi uvicorn
 
 WORKDIR /app
 COPY app.py .
