@@ -12,8 +12,8 @@ from fastapi import FastAPI
 READING_KEYS = ("consumption", "counter", "total", "reading")
 
 DEFAULTS = {
-    "FREQUENCY": "915M",
-    "SAMPLE_RATE": "250000",
+    "FREQUENCY": "912.38M",
+    "SAMPLE_RATE": "2048k",
     "PROTOCOL": "228",
 }
 
@@ -132,6 +132,8 @@ def rtl433_command(cfg: Dict[str, Any]) -> List[str]:
         [
             "-s",
             cfg["sample_rate"],
+            "-Y",
+            "classic",
             "-F",
             "json",
             "-M",

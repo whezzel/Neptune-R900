@@ -4,7 +4,7 @@ REST service that reads meters with [rtl_433](https://github.com/merbanan/rtl_43
 
 A message is kept when it includes `consumption`, `counter`, `total`, or `reading`. Set `METER_ID` to follow one meter, or `SCAN=1` to list every meter the radio hears.
 
-The defaults are a Neptune R900: protocol `228` at `915M` with a `250000` sample rate. For another meter, set `PROTOCOL`, `FREQUENCY`, and `SAMPLE_RATE` to the values rtl_433 needs for that device. Scan mode, when no frequency is set, hops from `904M` to `928M` in 2 MHz steps at `2048k` so a meter on another channel in that band can still be heard.
+The defaults are a Neptune R900: protocol `228` at `912.38M` with a `2048k` sample rate, using rtl_433's classic demodulator. That is the same window rtlamr uses for R900. For another meter, set `PROTOCOL`, `FREQUENCY`, and `SAMPLE_RATE`. Scan mode, when no frequency is set, hops from `904M` to `928M` in 2 MHz steps at `2048k`.
 
 The image is `ghcr.io/whezzel/neptune-r900:latest`. `.github/workflows/publish.yml` builds `linux/amd64`, `linux/arm64`, and `linux/arm/v7` and pushes that tag to GHCR on `main`, on `v*` tags, and on manual runs.
 
@@ -48,8 +48,8 @@ services:
     environment:
       METER_ID: "1234567890"
       # PROTOCOL: "228"
-      # FREQUENCY: "915M"
-      # SAMPLE_RATE: "250000"
+      # FREQUENCY: "912.38M"
+      # SAMPLE_RATE: "2048k"
 ```
 
 Without `METER_ID` or `SCAN=1` the process prints which variables are missing and exits:
@@ -63,8 +63,8 @@ Cannot start. These environment variables must be set:
 Set SCAN=1 instead of METER_ID to list nearby meters on /meters.
 
 Optional variables, with their defaults (Neptune R900):
-  FREQUENCY=915M
-  SAMPLE_RATE=250000
+  FREQUENCY=912.38M
+  SAMPLE_RATE=2048k
   PROTOCOL=228
 ```
 
@@ -103,10 +103,10 @@ services:
 | --- | --- | --- | --- |
 | `SCAN` | no | false | `1` lists every meter on `/meters`. `METER_ID` is not required. |
 | `METER_ID` | when `SCAN` is unset | | Meter id. Only this meter's readings are kept. |
-| `FREQUENCY` | no | `915M` | One receive frequency, passed to `rtl_433 -f`. |
+| `FREQUENCY` | no | `912.38M` | One receive frequency, passed to `rtl_433 -f`. |
 | `FREQUENCIES` | no | | Comma-separated frequencies. rtl_433 hops between them. |
 | `HOP_INTERVAL` | no | `30` | Seconds to stay on each frequency when more than one is set. |
-| `SAMPLE_RATE` | no | `250000` | Passed to `rtl_433 -s`. Scan mode uses `2048k` when no frequency is set. |
+| `SAMPLE_RATE` | no | `2048k` | Passed to `rtl_433 -s`. |
 | `PROTOCOL` | no | `228` | rtl_433 protocol number. `228` is Neptune R900. |
 
 ## HTTP
